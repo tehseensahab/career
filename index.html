@@ -128,11 +128,25 @@ const REMINDERS = [
   "Consistency beats motivation. The scorecard, not my mood, decides the day.",
   "My skills already earned PKR 340K/month once. That ceiling is proven, not imagined.",
 ];
+const HABITS = [
+  "Wake Up On Time", "Exercise", "Read / Learn", "LinkedIn Activity",
+  "Apply to Jobs (3+)", "Upwork Proposals (3+)", "Networking Outreach",
+  "Skill Learning", "Family Time", "Reflection / Prayer", "Screen Time Limit",
+];
+const FUNNEL_STAGES = [
+  "Applications", "Recruiter Responses", "Screening Calls",
+  "Interviews", "Final Interviews", "Offers", "Accepted Role",
+];
+const FUNNEL_COLORS = ["var(--ink)","var(--ink)","var(--teal)","var(--teal)","var(--amber)","var(--amber)","var(--rust)"];
+
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "today", label: "Today" },
   { id: "week", label: "Week" },
-  // Part 2 will add: month, habits, pipeline, financial
+  { id: "month", label: "Month" },
+  { id: "habits", label: "Habits" },
+  { id: "pipeline", label: "Pipeline" },
+  { id: "financial", label: "Financial" },
 ];
 
 /* ============================================================ */
@@ -143,15 +157,35 @@ const emptyDaily = () => ({ applications:0, connections:0, outreach:0, proposals
   portfolio:0, deepwork:0, exercise:0, reading:0, sleep:0, mood:0, energy:0, win:"" });
 const emptyWeek = () => ({ interviews:0, recruiterReplies:0, upworkReplies:0, newFollowers:0,
   postsPublished:0, revenueEarned:0, revenuePipeline:0, skillsLearned:"", lesson:"" });
-const emptyFinancial = () => ({ income:150000 });
+const emptyFinancial = () => ({ income:150000, expenses:150000, savings:0, investment:0,
+  emergencyFund:0, debtRemaining:800000, netWorth:0 });
+const emptyMonth = () => ({ totalInterviews:0, revenue:0, expenses:0, savings:0, investment:0,
+  netWorthChange:0, clientPipeline:0, careerWin:"", improveArea:"" });
+const emptyPipeline = () => ({ Applications:0, "Recruiter Responses":0, "Screening Calls":0,
+  Interviews:0, "Final Interviews":0, Offers:0, "Accepted Role":0 });
 
 function loadData(){
+  let d;
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
-    if(raw) return Object.assign({ daily:{}, weekly:{}, financial:{} }, JSON.parse(raw));
-  }catch(e){}
-  return { daily:{}, weekly:{}, financial:{} };
+    d = raw ? Object.assign({ daily:{}, weekly:{}, monthly:{}, habits:{}, financial:{}, pipeline:emptyPipeline() }, JSON.parse(raw))
+            : { daily:{}, weekly:{}, monthly:{}, habits:{}, financial:{}, pipeline:emptyPipeline() };
+  }catch(e){
+    d = { daily:{}, weekly:{}, monthly:{}, habits:{}, financial:{}, pipeline:emptyPipeline() };
+  }
+  // ensure buckets exist even for data saved by the earlier Part 1 version
+  d.monthly = d.monthly || {};
+  d.habits = d.habits || {};
+  d.pipeline = Object.assign(emptyPipeline(), d.pipeline || {});
+  // migrate old single-bucket financial.current -> current calendar month record
+  if(d.financial && d.financial.current){
+    const mk = monthKeyOf(new Date());
+    if(!d.financial[mk]) d.financial[mk] = Object.assign(emptyFinancial(), { income: d.financial.current.income });
+    delete d.financial.current;
+  }
+  return d;
 }
+function monthKeyOf(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`; }
 let data = loadData();
 let saveTimer = null;
 function save(){
@@ -179,6 +213,7 @@ const fmtShort = d => d.toLocaleDateString(undefined,{weekday:"short",month:"sho
 
 let activeTab = "overview";
 let selDate = toKey(new Date());
+let selMonth = new Date();
 
 /* ============================================================ */
 /*  DATA ACCESSORS                                               */
@@ -193,7 +228,28 @@ function setWeekField(key, field, value){
   data.weekly[key] = Object.assign(emptyWeek(), data.weekly[key]||{}, {[field]: value});
   save(); render();
 }
-function getFinancial(){ return Object.assign(emptyFinancial(), data.financial.current||{}); }
+function getFinancial(key){ return Object.assign(emptyFinancial(), data.financial[key]||{}); }
+function setFinancialField(key, field, value){
+  data.financial[key] = Object.assign(emptyFinancial(), data.financial[key]||{}, {[field]: value});
+  save(); render();
+}
+function getMonth(key){ return Object.assign(emptyMonth(), data.monthly[key]||{}); }
+function setMonthField(key, field, value){
+  data.monthly[key] = Object.assign(emptyMonth(), data.monthly[key]||{}, {[field]: value});
+  save(); render();
+}
+function toggleHabit(mKey, habit, dayIdx){
+  const month = data.habits[mKey] || {};
+  const arr = month[habit] ? [...month[habit]] : Array(31).fill(false);
+  arr[dayIdx] = !arr[dayIdx];
+  data.habits[mKey] = Object.assign({}, month, { [habit]: arr });
+  save(); render();
+}
+function setPipelineField(stage, value){
+  data.pipeline[stage] = value;
+  save(); render();
+}
+function daysInMonth(y, m){ return new Date(y, m+1, 0).getDate(); }
 
 function dailyExecScore(key){
   const dd = getDaily(key);
@@ -245,6 +301,37 @@ function dotsHTML(value, field){
   }
   return html + `</div>`;
 }
+function sumCard(label, value, target){
+  return `<div class="card">
+    <div class="fieldlbl">${label}</div>
+    <div class="mono" style="font-size:19px;font-weight:800;margin-top:4px;">${value}</div>
+    <div class="target-lbl">target ${target}</div>
+  </div>`;
+}
+function kpiCard(label, value, target){
+  return `<div class="card">
+    <div class="fieldlbl">${label}</div>
+    <div class="mono" style="font-size:18px;font-weight:800;margin-top:4px;">${value}</div>
+    <div class="target-lbl">${target}</div>
+  </div>`;
+}
+function numField(label, field, value, action, prefix){
+  return `<div>
+    <div class="fieldlbl">${label}</div>
+    <div style="display:flex;align-items:center;border:1px solid var(--hair-strong);border-radius:6px;background:#fff;padding:6px 8px;">
+      ${prefix?`<span class="mono" style="color:var(--ink-soft);font-size:13px;margin-right:4px;">${prefix}</span>`:''}
+      <input type="number" data-action="${action}" data-field="${field}" value="${value}" style="border:none;outline:none;padding:0;">
+    </div>
+  </div>`;
+}
+function textField(label, field, value, action, area){
+  return `<div>
+    <div class="fieldlbl">${label}</div>
+    ${area
+      ? `<textarea rows="2" data-action="${action}" data-field="${field}">${value}</textarea>`
+      : `<input type="text" data-action="${action}" data-field="${field}" value="${value}">`}
+  </div>`;
+}
 
 /* ============================================================ */
 /*  RENDER: TABS                                                 */
@@ -253,7 +340,8 @@ function renderOverview(){
   const todayKey = toKey(new Date());
   const today = getDaily(todayKey);
   const score = dailyExecScore(todayKey);
-  const fin = getFinancial();
+  const curMK = monthKeyOf(new Date());
+  const fin = getFinancial(curMK);
   const gap = Math.max(0, 340000 - fin.income);
 
   const monday = getMonday(new Date());
@@ -362,27 +450,6 @@ function renderWeek(){
   const execAvg = scores.length ? scores.reduce((a,b)=>a+b,0)/scores.length : 0;
   const wm = getWeek(weekKey);
 
-  const sumCard = (label, value, target) => `
-    <div class="card">
-      <div class="fieldlbl">${label}</div>
-      <div class="mono" style="font-size:19px;font-weight:800;margin-top:4px;">${value}</div>
-      <div class="target-lbl">target ${target}</div>
-    </div>`;
-  const kpiCard = (label, value, target) => `
-    <div class="card">
-      <div class="fieldlbl">${label}</div>
-      <div class="mono" style="font-size:18px;font-weight:800;margin-top:4px;">${value}</div>
-      <div class="target-lbl">${target}</div>
-    </div>`;
-  const numField = (label, field, value, prefix) => `
-    <div>
-      <div class="fieldlbl">${label}</div>
-      <div style="display:flex;align-items:center;border:1px solid var(--hair-strong);border-radius:6px;background:#fff;padding:6px 8px;">
-        ${prefix?`<span class="mono" style="color:var(--ink-soft);font-size:13px;margin-right:4px;">${prefix}</span>`:''}
-        <input type="number" data-action="weekfield" data-field="${field}" value="${value}" style="border:none;outline:none;padding:0;">
-      </div>
-    </div>`;
-
   return `
     <div class="datenav">
       <button data-action="weeknav" data-dir="-1">‹</button>
@@ -408,17 +475,17 @@ function renderWeek(){
 
     <div class="eyebrow2 teal">Manual Weekly Inputs</div>
     <div class="grid" style="margin-bottom:8px;">
-      ${numField("Interviews Booked","interviews",wm.interviews)}
-      ${numField("Recruiter Replies","recruiterReplies",wm.recruiterReplies)}
-      ${numField("Upwork Replies","upworkReplies",wm.upworkReplies)}
-      ${numField("New Followers","newFollowers",wm.newFollowers)}
-      ${numField("Posts Published","postsPublished",wm.postsPublished)}
-      ${numField("Revenue Earned","revenueEarned",wm.revenueEarned,"PKR")}
-      ${numField("Revenue Pipeline","revenuePipeline",wm.revenuePipeline,"PKR")}
+      ${numField("Interviews Booked","interviews",wm.interviews,"weekfield")}
+      ${numField("Recruiter Replies","recruiterReplies",wm.recruiterReplies,"weekfield")}
+      ${numField("Upwork Replies","upworkReplies",wm.upworkReplies,"weekfield")}
+      ${numField("New Followers","newFollowers",wm.newFollowers,"weekfield")}
+      ${numField("Posts Published","postsPublished",wm.postsPublished,"weekfield")}
+      ${numField("Revenue Earned","revenueEarned",wm.revenueEarned,"weekfield","PKR")}
+      ${numField("Revenue Pipeline","revenuePipeline",wm.revenuePipeline,"weekfield","PKR")}
     </div>
     <div class="grid" style="margin-bottom:20px;">
-      <div><div class="fieldlbl">Skills / Tools Learned</div><input type="text" data-action="weekfield" data-field="skillsLearned" value="${wm.skillsLearned}"></div>
-      <div><div class="fieldlbl">Biggest Lesson</div><input type="text" data-action="weekfield" data-field="lesson" value="${wm.lesson}"></div>
+      ${textField("Skills / Tools Learned","skillsLearned",wm.skillsLearned,"weekfield")}
+      ${textField("Biggest Lesson","lesson",wm.lesson,"weekfield")}
     </div>
 
     <div class="eyebrow2">KPI Console</div>
@@ -429,6 +496,159 @@ function renderWeek(){
       ${kpiCard("Avg Deep Work / Day", (sums.deepwork/Math.max(1,sums.daysLogged)).toFixed(1)+" hrs", "≥ 4 hrs")}
       ${kpiCard("LinkedIn Consistency", pctFmt(wm.postsPublished,3), "100%")}
       ${kpiCard("Weekly Execution", Math.round(execAvg*100)+"%", "≥ 80%")}
+    </div>
+  `;
+}
+
+function monthNavHTML(){
+  return `
+    <div class="datenav">
+      <button data-action="monthnav" data-dir="-1">‹</button>
+      <div class="lbl">${selMonth.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</div>
+      <button data-action="monthnav" data-dir="1">›</button>
+      <button class="today-btn" data-action="monthnav" data-dir="0">This Month</button>
+    </div>`;
+}
+
+function renderMonth(){
+  const mk = monthKeyOf(selMonth);
+  const mr = getMonth(mk);
+  let autoApps = 0;
+  Object.entries(data.daily).forEach(([k,v])=>{
+    const dt = fromKey(k);
+    if(dt.getFullYear()===selMonth.getFullYear() && dt.getMonth()===selMonth.getMonth()) autoApps += v.applications||0;
+  });
+
+  return `
+    ${monthNavHTML()}
+    <div style="font-size:12px;color:var(--ink-soft);margin:10px 0 16px;">
+      Applications this month (auto-summed): <b class="mono">${autoApps}</b>
+    </div>
+
+    <div class="grid" style="margin-bottom:8px;">
+      ${numField("Total Interviews","totalInterviews",mr.totalInterviews,"monthfield")}
+      ${numField("Revenue","revenue",mr.revenue,"monthfield","PKR")}
+      ${numField("Expenses","expenses",mr.expenses,"monthfield","PKR")}
+      ${numField("Savings","savings",mr.savings,"monthfield","PKR")}
+      ${numField("Investment","investment",mr.investment,"monthfield","PKR")}
+      ${numField("Net Worth Change","netWorthChange",mr.netWorthChange,"monthfield","PKR")}
+      ${numField("Client / Role Pipeline","clientPipeline",mr.clientPipeline,"monthfield")}
+      ${kpiCard("App → Interview Conv.", pctFmt(mr.totalInterviews, autoApps), "—")}
+    </div>
+    <div class="grid" style="margin-top:8px;">
+      ${textField("Career Win This Month","careerWin",mr.careerWin,"monthfield",true)}
+      ${textField("Area to Improve","improveArea",mr.improveArea,"monthfield",true)}
+    </div>
+  `;
+}
+
+function renderHabits(){
+  const mk = monthKeyOf(selMonth);
+  const nDays = daysInMonth(selMonth.getFullYear(), selMonth.getMonth());
+  const monthData = data.habits[mk] || {};
+
+  let head = `<th style="text-align:left;min-width:140px;">Habit</th>`;
+  for(let i=0;i<nDays;i++) head += `<th style="width:22px;">${i+1}</th>`;
+
+  let rows = "";
+  HABITS.forEach(h=>{
+    const arr = monthData[h] || Array(31).fill(false);
+    const doneCount = arr.slice(0,nDays).filter(Boolean).length;
+    let cells = "";
+    for(let i=0;i<nDays;i++){
+      cells += `<td style="border:1px solid var(--hair);padding:0;text-align:center;">
+        <button data-action="habittoggle" data-habit="${h}" data-day="${i}"
+          style="width:22px;height:22px;border:none;cursor:pointer;background:${arr[i]?'var(--teal)':'#fff'};"></button>
+      </td>`;
+    }
+    rows += `<tr><td style="border:1px solid var(--hair);padding:3px 6px;font-weight:700;font-size:10.5px;background:var(--tint);white-space:nowrap;">
+      ${h} <span style="color:var(--ink-soft);font-family:monospace;font-size:9px;">(${doneCount}/${nDays})</span>
+    </td>${cells}</tr>`;
+  });
+
+  return `
+    ${monthNavHTML()}
+    <div style="font-size:12px;color:var(--ink-soft);margin:10px 0 14px;">Tap a cell to mark the habit done for that day.</div>
+    <div style="overflow-x:auto;">
+      <table style="border-collapse:collapse;font-size:10px;">
+        <thead><tr style="background:var(--ink);color:#fff;">${head}</tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderPipeline(){
+  const p = data.pipeline;
+  const maxVal = Math.max(1, p.Applications);
+  let rowsHTML = "";
+  FUNNEL_STAGES.forEach((stage,i)=>{
+    const val = p[stage] || 0;
+    const prevVal = i===0 ? val : (p[FUNNEL_STAGES[i-1]] || 0);
+    const width = Math.max(4, (val/maxVal)*100);
+    const conv = i===0 ? null : (prevVal>0 ? (val/prevVal)*100 : 0);
+    if(i>0){
+      rowsHTML += `<div style="text-align:center;font-size:10px;color:var(--ink-soft);font-family:monospace;margin:1px 0;">↓ conv. ${conv.toFixed(0)}%</div>`;
+    }
+    rowsHTML += `
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:130px;font-size:12px;font-weight:700;color:${i===6?'var(--rust)':'var(--ink)'};">${stage}</div>
+        <div style="flex:1;background:#fff;border:1px solid var(--hair);border-radius:4px;overflow:hidden;">
+          <div style="width:${width}%;height:20px;background:${FUNNEL_COLORS[i]};transition:width .3s ease;"></div>
+        </div>
+        <input type="number" data-action="pipelinefield" data-stage="${stage}" value="${val}"
+          style="width:60px;font-family:monospace;font-weight:700;border:1px solid var(--hair-strong);border-radius:6px;padding:3px 6px;text-align:right;">
+      </div>`;
+  });
+
+  return `
+    <div class="eyebrow2" style="margin-top:0;">The Funnel You Run On Yourself</div>
+    <div style="font-size:12px;color:var(--ink-soft);margin:6px 0 18px;">Enter live counts. Conversion rates and bar widths update automatically.</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">${rowsHTML}</div>
+    <div class="panel amber" style="margin-top:20px;">
+      <div style="font-size:12.5px;font-style:italic;">If applications are high but recruiter responses are low, the resume or targeting is the leak. Fix the narrowest gap first — exactly like triaging a Klaviyo flow with opens but no clicks.</div>
+    </div>
+  `;
+}
+
+function renderFinancial(){
+  const mk = monthKeyOf(selMonth);
+  const fr = getFinancial(mk);
+  const cashFlow = fr.income - fr.expenses;
+  const savingsRate = fr.income>0 ? fr.savings/fr.income : 0;
+  const debtPaid = Math.max(0, 800000 - fr.debtRemaining);
+  const debtPct = debtPaid/800000;
+
+  return `
+    ${monthNavHTML()}
+    <div style="font-size:12px;color:var(--ink-soft);margin:10px 0 16px;">Financial snapshot for this month</div>
+
+    <div class="grid" style="margin-bottom:16px;">
+      ${numField("Income","income",fr.income,"financialfield","PKR")}
+      ${numField("Expenses","expenses",fr.expenses,"financialfield","PKR")}
+      ${numField("Savings","savings",fr.savings,"financialfield","PKR")}
+      ${numField("Investment (SIP)","investment",fr.investment,"financialfield","PKR")}
+      ${numField("Emergency Fund","emergencyFund",fr.emergencyFund,"financialfield","PKR")}
+      ${numField("Net Worth","netWorth",fr.netWorth,"financialfield","PKR")}
+    </div>
+
+    <div class="grid" style="margin-bottom:16px;">
+      ${kpiCard("Cash Flow", "PKR "+cashFlow.toLocaleString(), "Income − Expenses")}
+      ${kpiCard("Savings Rate", Math.round(savingsRate*100)+"%", "Savings ÷ Income")}
+      ${kpiCard("Gap to PKR 340K Target", "PKR "+Math.max(0,340000-fr.income).toLocaleString(), "340,000 − Income")}
+    </div>
+
+    <div class="panel rust">
+      <div class="eyebrow2" style="margin-top:0;color:var(--rust);">Debt to Mother — Payoff Tracker</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+        <div style="flex:1;">
+          ${numField("Remaining","debtRemaining",fr.debtRemaining,"financialfield","PKR")}
+        </div>
+        <div style="flex:2;">
+          <div class="bar" style="height:14px;"><div class="fill" style="width:${debtPct*100}%;background:var(--rust);"></div></div>
+          <div class="mono" style="font-size:11px;margin-top:4px;">${Math.round(debtPct*100)}% repaid · PKR ${debtPaid.toLocaleString()} of 800,000</div>
+        </div>
+      </div>
     </div>
   `;
 }
@@ -445,6 +665,10 @@ function render(){
   if(activeTab==="overview") app.innerHTML = renderOverview();
   else if(activeTab==="today") app.innerHTML = renderToday();
   else if(activeTab==="week") app.innerHTML = renderWeek();
+  else if(activeTab==="month") app.innerHTML = renderMonth();
+  else if(activeTab==="habits") app.innerHTML = renderHabits();
+  else if(activeTab==="pipeline") app.innerHTML = renderPipeline();
+  else if(activeTab==="financial") app.innerHTML = renderFinancial();
 }
 
 document.addEventListener("click", (e)=>{
@@ -476,6 +700,16 @@ document.addEventListener("click", (e)=>{
   else if(action==="dots"){
     setDailyField(selDate, el.dataset.field, Number(el.dataset.val));
   }
+  else if(action==="monthnav"){
+    const dir = Number(el.dataset.dir);
+    if(dir===0) selMonth = new Date();
+    else selMonth = new Date(selMonth.getFullYear(), selMonth.getMonth()+dir, 1);
+    render();
+  }
+  else if(action==="habittoggle"){
+    const mk = monthKeyOf(selMonth);
+    toggleHabit(mk, el.dataset.habit, Number(el.dataset.day));
+  }
 });
 
 document.addEventListener("input", (e)=>{
@@ -485,7 +719,8 @@ document.addEventListener("input", (e)=>{
     save();
   }
   if(el.id === "incomeInput"){
-    data.financial.current = Object.assign(emptyFinancial(), data.financial.current||{}, {income: Number(el.value)||0});
+    const mk = monthKeyOf(new Date());
+    data.financial[mk] = Object.assign(emptyFinancial(), data.financial[mk]||{}, {income: Number(el.value)||0});
     save();
   }
   if(el.dataset.action === "weekfield"){
@@ -495,6 +730,25 @@ document.addEventListener("input", (e)=>{
     const isNumeric = el.type === "number";
     const val = isNumeric ? (Number(el.value)||0) : el.value;
     data.weekly[weekKey] = Object.assign(emptyWeek(), data.weekly[weekKey]||{}, {[field]: val});
+    save();
+  }
+  if(el.dataset.action === "monthfield"){
+    const mk = monthKeyOf(selMonth);
+    const field = el.dataset.field;
+    const isNumeric = el.type === "number";
+    const val = isNumeric ? (Number(el.value)||0) : el.value;
+    data.monthly[mk] = Object.assign(emptyMonth(), data.monthly[mk]||{}, {[field]: val});
+    save();
+  }
+  if(el.dataset.action === "financialfield"){
+    const mk = monthKeyOf(selMonth);
+    const field = el.dataset.field;
+    const val = Number(el.value)||0;
+    data.financial[mk] = Object.assign(emptyFinancial(), data.financial[mk]||{}, {[field]: val});
+    save();
+  }
+  if(el.dataset.action === "pipelinefield"){
+    data.pipeline[el.dataset.stage] = Number(el.value)||0;
     save();
   }
 });
