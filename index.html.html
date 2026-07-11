@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Career Recovery Dashboard</title>
+<style>
+  :root{
+    --ink:#17233B; --ink-soft:#5B6479; --paper:#FFFFFF; --tint:#F6F4EE;
+    --amber:#B06A1E; --amber-soft:#F3E3CB; --amber-line:#D9A459;
+    --teal:#1F6E63; --teal-soft:#DCEBE7; --teal-line:#6FAFA3;
+    --rust:#A23327; --rust-soft:#F3DCD8; --rust-line:#CB897E;
+    --hair:#E1DDD1; --hair-strong:#C7C0AE;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; background:#FBFAF8; color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+  .mono{ font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace; }
+
+  header{ background:var(--ink); color:#fff; padding:16px 18px 12px; }
+  .headtop{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .eyebrow{ color:var(--amber-soft); font-size:10.5px; letter-spacing:2px; font-weight:700; text-transform:uppercase; }
+  .apptitle{ font-size:20px; font-weight:800; margin-top:2px; }
+  .streak{ display:flex; align-items:center; gap:6px; font-size:12px; }
+  .savebadge{ font-size:10px; color:#B9C0D1; font-family:monospace; }
+
+  nav{ display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
+  nav button{ padding:7px 12px; border-radius:7px; border:none; cursor:pointer;
+    background:rgba(255,255,255,0.08); color:#C9CFDC; font-size:12.5px; font-weight:600; }
+  nav button.active{ background:var(--amber); color:#fff; }
+
+  main{ max-width:900px; margin:0 auto; padding:18px 16px 60px; }
+
+  .panel{ background:var(--tint); border:1px solid var(--hair-strong); border-radius:8px; padding:12px 14px; }
+  .panel.amber{ background:var(--amber-soft); border-color:var(--amber-line); }
+  .panel.teal{ background:var(--teal-soft); border-color:var(--teal-line); }
+  .panel.rust{ background:var(--rust-soft); border-color:var(--rust-line); }
+
+  .row{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .col{ flex:1 1 160px; }
+  .stat{ text-align:center; }
+  .stat .num{ font-size:26px; font-weight:800; font-family:monospace; }
+  .stat .cap{ font-size:9.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:1px; margin-top:2px; }
+
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+
+  .card{ background:#fff; border:1px solid var(--hair-strong); border-radius:8px; padding:10px 12px; }
+  .card .lbl{ font-size:12.5px; font-weight:700; display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .stepper{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .stepper button{ width:26px; height:26px; border-radius:6px; border:1px solid var(--ink); background:#fff; cursor:pointer; font-size:15px; line-height:1; }
+  .stepper .val{ font-family:monospace; font-size:20px; font-weight:700; min-width:60px; text-align:center; }
+  .stepper .unit{ font-size:11px; color:var(--ink-soft); }
+  .bar{ height:8px; border:1px solid var(--ink); border-radius:8px; background:#fff; overflow:hidden; }
+  .bar .fill{ height:100%; transition:width .25s ease; }
+  .target-lbl{ font-size:9.5px; color:var(--ink-soft); font-family:monospace; margin-top:4px; }
+
+  .dots{ display:flex; gap:6px; }
+  .dot{ width:22px; height:22px; border-radius:50%; border:1.4px solid var(--hair-strong); background:#fff; cursor:pointer; }
+  .dot.active{ background:var(--amber); border-color:var(--amber); }
+
+  textarea, input[type=text], input[type=number]{
+    font-family:inherit; border:1px solid var(--hair-strong); border-radius:6px; padding:8px; font-size:13px; width:100%;
+  }
+  input[type=number]{ font-family:monospace; font-weight:700; }
+
+  .eyebrow2{ font-size:10.5px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--amber); margin:18px 0 8px; }
+  .eyebrow2.teal{ color:var(--teal); }
+
+  .datenav{ display:flex; align-items:center; gap:10px; }
+  .datenav button{ width:30px; height:30px; border-radius:7px; border:1px solid var(--hair-strong); background:#fff; cursor:pointer; }
+  .datenav .lbl{ font-weight:700; font-size:14px; min-width:150px; text-align:center; }
+  .datenav .today-btn{ width:auto; padding:0 10px; font-size:11px; font-weight:700; color:var(--amber); border:none; background:none; }
+
+  .fieldlbl{ font-size:10.5px; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.4px; margin-bottom:4px; }
+  ul.reminders{ list-style:none; margin:8px 0 0; padding:0; }
+  ul.reminders li{ display:flex; gap:8px; margin-bottom:6px; font-size:13px; }
+  ul.reminders li span{ color:var(--amber); font-weight:800; }
+
+  .linklike{ margin-top:8px; font-size:12px; font-weight:700; background:none; border:none; cursor:pointer; padding:0; }
+
+  @media (max-width:480px){
+    .apptitle{ font-size:17px; }
+    .stat .num{ font-size:21px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="headtop">
+    <div>
+      <div class="eyebrow">Personal Operating System</div>
+      <div class="apptitle">Career Recovery Dashboard</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:16px;">
+      <div class="streak">🔥 <span id="streakVal" class="mono">0</span>-day streak</div>
+      <div class="savebadge" id="saveBadge"></div>
+    </div>
+  </div>
+  <nav id="tabNav"></nav>
+</header>
+
+<main id="app"></main>
+
+<script>
+/* ============================================================ */
+/*  CONSTANTS                                                    */
+/* ============================================================ */
+const DAILY_TARGETS = [
+  { key: "applications", label: "Job Applications", target: 3, unit: "", step: 1 },
+  { key: "connections", label: "LinkedIn Connections", target: 5, unit: "", step: 1 },
+  { key: "outreach", label: "Recruiter Outreach", target: 1.5, unit: "", step: 1 },
+  { key: "proposals", label: "Upwork Proposals", target: 4, unit: "", step: 1 },
+  { key: "comments", label: "LinkedIn Comments", target: 3, unit: "", step: 1 },
+  { key: "portfolio", label: "Portfolio / Resume Work", target: 45, unit: "min", step: 5 },
+];
+const SECONDARY_TARGETS = [
+  { key: "deepwork", label: "Deep Work", target: 4, unit: "hrs", step: 0.5 },
+  { key: "exercise", label: "Exercise", target: 30, unit: "min", step: 5 },
+  { key: "reading", label: "Reading / Learning", target: 30, unit: "min", step: 5 },
+  { key: "sleep", label: "Sleep", target: 7, unit: "hrs", step: 0.5 },
+];
+const REMINDERS = [
+  "One client can change everything. It happened before at PKR 340K/month.",
+  "My investments are healthy. My income needs rebuilding — nothing else.",
+  "Revenue solves most of my current stress. Applications and outreach are the medicine.",
+  "I am rebuilding, not starting over. Nine years of expertise did not disappear.",
+  "Consistency beats motivation. The scorecard, not my mood, decides the day.",
+  "My skills already earned PKR 340K/month once. That ceiling is proven, not imagined.",
+];
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "today", label: "Today" },
+  { id: "week", label: "Week" },
+  // Part 2 will add: month, habits, pipeline, financial
+];
+
+/* ============================================================ */
+/*  STATE / STORAGE                                              */
+/* ============================================================ */
+const STORAGE_KEY = "career-os-data";
+const emptyDaily = () => ({ applications:0, connections:0, outreach:0, proposals:0, comments:0,
+  portfolio:0, deepwork:0, exercise:0, reading:0, sleep:0, mood:0, energy:0, win:"" });
+const emptyWeek = () => ({ interviews:0, recruiterReplies:0, upworkReplies:0, newFollowers:0,
+  postsPublished:0, revenueEarned:0, revenuePipeline:0, skillsLearned:"", lesson:"" });
+const emptyFinancial = () => ({ income:150000 });
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return Object.assign({ daily:{}, weekly:{}, financial:{} }, JSON.parse(raw));
+  }catch(e){}
+  return { daily:{}, weekly:{}, financial:{} };
+}
+let data = loadData();
+let saveTimer = null;
+function save(){
+  const badge = document.getElementById("saveBadge");
+  if(badge) badge.textContent = "saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      if(badge) badge.textContent = "saved ✓";
+    }catch(e){ if(badge) badge.textContent = "save error"; }
+  }, 300);
+}
+
+/* ============================================================ */
+/*  DATE HELPERS                                                  */
+/* ============================================================ */
+const pad = n => String(n).padStart(2,"0");
+const toKey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fromKey = k => { const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d); };
+const addDays = (d,n) => { const nd=new Date(d); nd.setDate(nd.getDate()+n); return nd; };
+const getMonday = d => { const nd=new Date(d); const day=nd.getDay(); const diff=(day===0?-6:1)-day; return addDays(nd,diff); };
+const fmtLong = d => d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+const fmtShort = d => d.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+
+let activeTab = "overview";
+let selDate = toKey(new Date());
+
+/* ============================================================ */
+/*  DATA ACCESSORS                                               */
+/* ============================================================ */
+function getDaily(key){ return Object.assign(emptyDaily(), data.daily[key]||{}); }
+function setDailyField(key, field, value){
+  data.daily[key] = Object.assign(emptyDaily(), data.daily[key]||{}, {[field]: value});
+  save(); render();
+}
+function getWeek(key){ return Object.assign(emptyWeek(), data.weekly[key]||{}); }
+function setWeekField(key, field, value){
+  data.weekly[key] = Object.assign(emptyWeek(), data.weekly[key]||{}, {[field]: value});
+  save(); render();
+}
+function getFinancial(){ return Object.assign(emptyFinancial(), data.financial.current||{}); }
+
+function dailyExecScore(key){
+  const dd = getDaily(key);
+  const hits = DAILY_TARGETS.filter(t => dd[t.key] >= t.target).length;
+  return hits / DAILY_TARGETS.length;
+}
+function computeStreak(){
+  let s=0, cursor=new Date();
+  for(let i=0;i<120;i++){
+    const k=toKey(cursor);
+    if(data.daily[k] && dailyExecScore(k) >= 0.66){ s++; cursor=addDays(cursor,-1); }
+    else break;
+  }
+  return s;
+}
+function pctFmt(num, den){ if(!den) return "0%"; return `${Math.round((num/den)*100)}%`; }
+
+/* ============================================================ */
+/*  RENDER: SHARED WIDGETS (return HTML strings)                 */
+/* ============================================================ */
+function dialSVG(pct, color, size=54){
+  const circ = Math.PI*14;
+  const dash = Math.max(0.001, Math.min(1,pct)) * circ;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 34 34">
+    <path d="M 3 17 A 14 14 0 1 1 31 17" fill="none" stroke="var(--hair-strong)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M 3 17 A 14 14 0 1 1 31 17" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round"
+      stroke-dasharray="${dash} ${circ*2}"/>
+    <circle cx="17" cy="17" r="1.6" fill="var(--ink)"/>
+  </svg>`;
+}
+function stepperCard(t, value){
+  const met = value >= t.target;
+  const pct = t.target>0 ? Math.min(1,value/t.target) : 0;
+  return `<div class="card">
+    <div class="lbl"><span>${t.label}</span>${met?'<span style="color:var(--teal);font-weight:800;">✓</span>':''}</div>
+    <div class="stepper">
+      <button data-action="dec" data-key="${t.key}" data-step="${t.step}">−</button>
+      <div class="val">${value}<span class="unit">${t.unit?(' '+t.unit):''}</span></div>
+      <button data-action="inc" data-key="${t.key}" data-step="${t.step}">+</button>
+    </div>
+    <div class="bar"><div class="fill" style="width:${pct*100}%; background:${met?'var(--teal)':'var(--amber)'};"></div></div>
+    <div class="target-lbl">target ${t.target}${t.unit?(' '+t.unit):''}</div>
+  </div>`;
+}
+function dotsHTML(value, field){
+  let html = `<div class="dots">`;
+  for(let n=1;n<=5;n++){
+    html += `<button class="dot ${value>=n?'active':''}" data-action="dots" data-field="${field}" data-val="${n}"></button>`;
+  }
+  return html + `</div>`;
+}
+
+/* ============================================================ */
+/*  RENDER: TABS                                                 */
+/* ============================================================ */
+function renderOverview(){
+  const todayKey = toKey(new Date());
+  const today = getDaily(todayKey);
+  const score = dailyExecScore(todayKey);
+  const fin = getFinancial();
+  const gap = Math.max(0, 340000 - fin.income);
+
+  const monday = getMonday(new Date());
+  const weekDates = Array.from({length:7},(_,i)=>addDays(monday,i));
+  let wApps=0,wProp=0,wConn=0;
+  weekDates.forEach(d=>{ const dd=data.daily[toKey(d)]; if(dd){ wApps+=dd.applications||0; wProp+=dd.proposals||0; wConn+=dd.connections||0; }});
+
+  return `
+    <div class="row">
+      <div class="col panel stat"><div class="num">340</div><div class="cap">Prior Run-Rate · PKR '000</div></div>
+      <div class="col panel rust stat"><div class="num" style="color:var(--rust);">${Math.round(fin.income/1000)}</div><div class="cap">Current Run-Rate · PKR '000</div></div>
+      <div class="col panel amber stat"><div class="num" style="color:var(--amber);">${Math.round(gap/1000)}</div><div class="cap">Gap to Close · PKR '000</div></div>
+    </div>
+
+    <div class="row">
+      <div class="col panel" style="flex:1 1 260px;">
+        <div class="eyebrow2" style="margin-top:0;">Today's Execution</div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          ${dialSVG(score, score>=0.66?"var(--teal)":"var(--amber)")}
+          <div>
+            <div class="mono" style="font-size:22px;font-weight:800;">${Math.round(score*100)}%</div>
+            <div style="font-size:11px;color:var(--ink-soft);">${DAILY_TARGETS.filter(t=>today[t.key]>=t.target).length} / ${DAILY_TARGETS.length} targets hit</div>
+          </div>
+        </div>
+        <button class="linklike" style="color:var(--amber);" data-action="goto" data-tab="today">Go log today →</button>
+      </div>
+      <div class="col panel teal" style="flex:1 1 260px;">
+        <div class="eyebrow2 teal" style="margin-top:0;">This Week So Far</div>
+        <div style="font-size:12px;">Applications: <b>${wApps}</b> · Proposals: <b>${wProp}</b> · Connections: <b>${wConn}</b></div>
+        <button class="linklike" style="color:var(--teal);" data-action="goto" data-tab="week">Open weekly view →</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="eyebrow2" style="margin-top:0;">Control-Room Reminders</div>
+      <ul class="reminders">
+        ${REMINDERS.map(r=>`<li><span>▸</span>${r}</li>`).join("")}
+      </ul>
+    </div>
+
+    <div class="panel" style="margin-top:14px;">
+      <div class="fieldlbl">Set Current Monthly Income (drives the numbers above)</div>
+      <input type="number" id="incomeInput" value="${fin.income}" style="max-width:200px;">
+    </div>
+  `;
+}
+
+function renderToday(){
+  const dd = getDaily(selDate);
+  const score = dailyExecScore(selDate);
+  const d = fromKey(selDate);
+  return `
+    <div class="datenav">
+      <button data-action="datenav" data-dir="-1">‹</button>
+      <div class="lbl">${fmtLong(d)}</div>
+      <button data-action="datenav" data-dir="1">›</button>
+      <button class="today-btn" data-action="datenav" data-dir="0">Today</button>
+    </div>
+
+    <div style="display:flex; align-items:center; gap:14px; margin:14px 0 18px;">
+      ${dialSVG(score, score>=0.66?"var(--teal)":"var(--amber)", 60)}
+      <div>
+        <div class="mono" style="font-size:26px;font-weight:800;">${Math.round(score*100)}%</div>
+        <div style="font-size:12px;color:var(--ink-soft);">Daily Execution Score — ${DAILY_TARGETS.filter(t=>dd[t.key]>=t.target).length}/${DAILY_TARGETS.length} core targets hit</div>
+      </div>
+    </div>
+
+    <div class="eyebrow2" style="margin-top:0;">Core Activity Targets</div>
+    <div class="grid" style="margin-bottom:18px;">
+      ${DAILY_TARGETS.map(t=>stepperCard(t, dd[t.key])).join("")}
+    </div>
+
+    <div class="eyebrow2 teal">Wellbeing &amp; Deep Work</div>
+    <div class="grid" style="margin-bottom:18px;">
+      ${SECONDARY_TARGETS.map(t=>stepperCard(t, dd[t.key])).join("")}
+    </div>
+
+    <div class="row">
+      <div class="col panel"><div class="eyebrow2" style="margin-top:0;">Mood</div>${dotsHTML(dd.mood,"mood")}</div>
+      <div class="col panel"><div class="eyebrow2" style="margin-top:0;">Energy</div>${dotsHTML(dd.energy,"energy")}</div>
+    </div>
+
+    <div class="panel amber">
+      <div class="eyebrow2" style="margin-top:0;">Win of the Day</div>
+      <textarea id="winField" rows="2" placeholder="Smallest proof of progress today…">${dd.win}</textarea>
+    </div>
+  `;
+}
+
+function renderWeek(){
+  const monday = getMonday(fromKey(selDate));
+  const weekKey = toKey(monday);
+  const weekDates = Array.from({length:7},(_,i)=>addDays(monday,i));
+  const sums = {applications:0,connections:0,outreach:0,proposals:0,comments:0,portfolio:0,deepwork:0,daysLogged:0};
+  const scores = [];
+  weekDates.forEach(d=>{
+    const k = toKey(d);
+    const dd = data.daily[k];
+    if(dd){
+      sums.applications+=dd.applications||0; sums.connections+=dd.connections||0; sums.outreach+=dd.outreach||0;
+      sums.proposals+=dd.proposals||0; sums.comments+=dd.comments||0; sums.portfolio+=dd.portfolio||0; sums.deepwork+=dd.deepwork||0;
+      sums.daysLogged++;
+      scores.push(dailyExecScore(k));
+    }
+  });
+  const execAvg = scores.length ? scores.reduce((a,b)=>a+b,0)/scores.length : 0;
+  const wm = getWeek(weekKey);
+
+  const sumCard = (label, value, target) => `
+    <div class="card">
+      <div class="fieldlbl">${label}</div>
+      <div class="mono" style="font-size:19px;font-weight:800;margin-top:4px;">${value}</div>
+      <div class="target-lbl">target ${target}</div>
+    </div>`;
+  const kpiCard = (label, value, target) => `
+    <div class="card">
+      <div class="fieldlbl">${label}</div>
+      <div class="mono" style="font-size:18px;font-weight:800;margin-top:4px;">${value}</div>
+      <div class="target-lbl">${target}</div>
+    </div>`;
+  const numField = (label, field, value, prefix) => `
+    <div>
+      <div class="fieldlbl">${label}</div>
+      <div style="display:flex;align-items:center;border:1px solid var(--hair-strong);border-radius:6px;background:#fff;padding:6px 8px;">
+        ${prefix?`<span class="mono" style="color:var(--ink-soft);font-size:13px;margin-right:4px;">${prefix}</span>`:''}
+        <input type="number" data-action="weekfield" data-field="${field}" value="${value}" style="border:none;outline:none;padding:0;">
+      </div>
+    </div>`;
+
+  return `
+    <div class="datenav">
+      <button data-action="weeknav" data-dir="-1">‹</button>
+      <div class="lbl">Week of ${fmtShort(monday)}</div>
+      <button data-action="weeknav" data-dir="1">›</button>
+      <button class="today-btn" data-action="weeknav" data-dir="0">This Week</button>
+    </div>
+    <div style="font-size:12px;color:var(--ink-soft);margin:10px 0 16px;">
+      ${fmtLong(monday)} → ${fmtLong(addDays(monday,6))} · ${sums.daysLogged}/7 days logged
+    </div>
+
+    <div class="eyebrow2" style="margin-top:0;">Auto-Summed From Daily Log</div>
+    <div class="grid" style="margin-bottom:18px;">
+      ${sumCard("Applications", sums.applications, 15)}
+      ${sumCard("Connections", sums.connections, 25)}
+      ${sumCard("Outreach", sums.outreach, 9)}
+      ${sumCard("Proposals", sums.proposals, 20)}
+      ${sumCard("Comments", sums.comments, 15)}
+      ${sumCard("Portfolio (min)", sums.portfolio, 225)}
+      ${sumCard("Deep Work (hrs)", sums.deepwork, 20)}
+      ${sumCard("Avg Exec Score", Math.round(execAvg*100)+"%", "≥80%")}
+    </div>
+
+    <div class="eyebrow2 teal">Manual Weekly Inputs</div>
+    <div class="grid" style="margin-bottom:8px;">
+      ${numField("Interviews Booked","interviews",wm.interviews)}
+      ${numField("Recruiter Replies","recruiterReplies",wm.recruiterReplies)}
+      ${numField("Upwork Replies","upworkReplies",wm.upworkReplies)}
+      ${numField("New Followers","newFollowers",wm.newFollowers)}
+      ${numField("Posts Published","postsPublished",wm.postsPublished)}
+      ${numField("Revenue Earned","revenueEarned",wm.revenueEarned,"PKR")}
+      ${numField("Revenue Pipeline","revenuePipeline",wm.revenuePipeline,"PKR")}
+    </div>
+    <div class="grid" style="margin-bottom:20px;">
+      <div><div class="fieldlbl">Skills / Tools Learned</div><input type="text" data-action="weekfield" data-field="skillsLearned" value="${wm.skillsLearned}"></div>
+      <div><div class="fieldlbl">Biggest Lesson</div><input type="text" data-action="weekfield" data-field="lesson" value="${wm.lesson}"></div>
+    </div>
+
+    <div class="eyebrow2">KPI Console</div>
+    <div class="grid">
+      ${kpiCard("App → Interview", pctFmt(wm.interviews, sums.applications), "≥ 8%")}
+      ${kpiCard("Outreach → Reply", pctFmt(wm.recruiterReplies, sums.outreach), "≥ 15%")}
+      ${kpiCard("Proposal → Interview", pctFmt(wm.interviews, sums.proposals), "≥ 10%")}
+      ${kpiCard("Avg Deep Work / Day", (sums.deepwork/Math.max(1,sums.daysLogged)).toFixed(1)+" hrs", "≥ 4 hrs")}
+      ${kpiCard("LinkedIn Consistency", pctFmt(wm.postsPublished,3), "100%")}
+      ${kpiCard("Weekly Execution", Math.round(execAvg*100)+"%", "≥ 80%")}
+    </div>
+  `;
+}
+
+/* ============================================================ */
+/*  MAIN RENDER + EVENT DELEGATION                                */
+/* ============================================================ */
+function render(){
+  document.getElementById("streakVal").textContent = computeStreak();
+  const nav = document.getElementById("tabNav");
+  nav.innerHTML = TABS.map(t=>`<button class="${activeTab===t.id?'active':''}" data-action="tab" data-tab="${t.id}">${t.label}</button>`).join("");
+
+  const app = document.getElementById("app");
+  if(activeTab==="overview") app.innerHTML = renderOverview();
+  else if(activeTab==="today") app.innerHTML = renderToday();
+  else if(activeTab==="week") app.innerHTML = renderWeek();
+}
+
+document.addEventListener("click", (e)=>{
+  const el = e.target.closest("[data-action]");
+  if(!el) return;
+  const action = el.dataset.action;
+
+  if(action==="tab"){ activeTab = el.dataset.tab; render(); }
+  else if(action==="goto"){ activeTab = el.dataset.tab; render(); }
+  else if(action==="datenav"){
+    const dir = Number(el.dataset.dir);
+    selDate = dir===0 ? toKey(new Date()) : toKey(addDays(fromKey(selDate), dir));
+    render();
+  }
+  else if(action==="weeknav"){
+    const dir = Number(el.dataset.dir);
+    if(dir===0) selDate = toKey(new Date());
+    else selDate = toKey(addDays(fromKey(selDate), dir*7));
+    render();
+  }
+  else if(action==="inc" || action==="dec"){
+    const key = el.dataset.key;
+    const step = Number(el.dataset.step);
+    const dd = getDaily(selDate);
+    let val = dd[key] + (action==="inc" ? step : -step);
+    val = Math.max(0, Math.round(val*100)/100);
+    setDailyField(selDate, key, val);
+  }
+  else if(action==="dots"){
+    setDailyField(selDate, el.dataset.field, Number(el.dataset.val));
+  }
+});
+
+document.addEventListener("input", (e)=>{
+  const el = e.target;
+  if(el.id === "winField"){
+    data.daily[selDate] = Object.assign(emptyDaily(), data.daily[selDate]||{}, {win: el.value});
+    save();
+  }
+  if(el.id === "incomeInput"){
+    data.financial.current = Object.assign(emptyFinancial(), data.financial.current||{}, {income: Number(el.value)||0});
+    save();
+  }
+  if(el.dataset.action === "weekfield"){
+    const monday = getMonday(fromKey(selDate));
+    const weekKey = toKey(monday);
+    const field = el.dataset.field;
+    const isNumeric = el.type === "number";
+    const val = isNumeric ? (Number(el.value)||0) : el.value;
+    data.weekly[weekKey] = Object.assign(emptyWeek(), data.weekly[weekKey]||{}, {[field]: val});
+    save();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
